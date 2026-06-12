@@ -1,0 +1,40 @@
+{
+  "expo": {
+    "name": "Vault",
+    "slug": "vault",
+    "version": "1.0.0",
+    "scheme": "vault",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.quickgentech.vault",
+      "infoPlist": {
+        "NSFaceIDUsageDescription": "Allow Vault to use Face ID to unlock your vault."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "backgroundColor": "#0A0A0A"
+      },
+      "package": "com.quickgentech.vault",
+      "permissions": ["USE_BIOMETRIC", "USE_FINGERPRINT"]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-screen-capture",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Allow Vault to use Face ID to unlock your vault."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
