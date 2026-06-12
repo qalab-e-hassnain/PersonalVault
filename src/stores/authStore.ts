@@ -3,9 +3,9 @@ import type { VaultStatus } from '@/src/types';
 
 interface AuthState {
   status: VaultStatus;
-  // Vault key held in memory while unlocked — never written to disk
   vaultKey: Uint8Array | null;
   failedAttempts: number;
+  jailbroken: boolean;
   setStatus: (status: VaultStatus) => void;
   setVaultKey: (key: Uint8Array | null) => void;
   lock: () => void;
@@ -17,6 +17,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   status: 'uninitialized',
   vaultKey: null,
   failedAttempts: 0,
+  jailbroken: false,
   setStatus: (status) => set({ status }),
   setVaultKey: (vaultKey) => set({ vaultKey }),
   lock: () => set({ status: 'locked', vaultKey: null }),

@@ -14,9 +14,15 @@
   "dependencies": {
     "@op-engineering/op-sqlite": "^11.4.9",
     "expo": "~56.0.11",
+    "expo-clipboard": "~7.0.0",
+    "expo-document-picker": "~13.0.3",
+    "expo-file-system": "~18.0.11",
+    "expo-haptics": "~14.0.0",
     "expo-local-authentication": "~56.0.4",
+    "expo-notifications": "~0.29.13",
     "expo-router": "~56.2.10",
     "expo-screen-capture": "~56.0.4",
+    "expo-sharing": "~12.0.1",
     "expo-status-bar": "~56.0.4",
     "react": "19.2.3",
     "react-hook-form": "^7.78.0",
@@ -33,12 +39,16 @@
   },
   "devDependencies": {
     "@react-native/jest-preset": "^0.86.0",
+    "@scure/bip39": "^2.2.0",
     "@testing-library/react-native": "^13.3.3",
     "@types/jest": "^29.5.14",
+    "@types/libsodium-wrappers": "^0.7.14",
     "@types/react": "~19.2.2",
     "@types/uuid": "^11.0.0",
     "jest": "^29.7.0",
     "jest-expo": "~56.0.0",
+    "libsodium-wrappers": "^0.8.4",
+    "libsodium-wrappers-sumo": "^0.8.4",
     "typescript": "~6.0.3"
   },
   "op-sqlite": {
@@ -46,11 +56,26 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "setupFilesAfterEnv": [
+      "<rootDir>/jest.setup.ts"
+    ],
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/$1"
+      "^@/(.*)$": "<rootDir>/$1",
+      "^react-native-libsodium$": "<rootDir>/src/__mocks__/react-native-libsodium.ts",
+      "^@op-engineering/op-sqlite$": "<rootDir>/src/__mocks__/@op-engineering/op-sqlite.ts",
+      "^react-native-keychain$": "<rootDir>/src/__mocks__/react-native-keychain.ts",
+      "^react-native-cloud-storage$": "<rootDir>/src/__mocks__/react-native-cloud-storage.ts",
+      "^expo-notifications$": "<rootDir>/src/__mocks__/expo-notifications.ts",
+      "^expo-screen-capture$": "<rootDir>/src/__mocks__/expo-screen-capture.ts",
+      "^expo-local-authentication$": "<rootDir>/src/__mocks__/expo-local-authentication.ts",
+      "^expo-file-system$": "<rootDir>/src/__mocks__/expo-file-system.ts",
+      "^expo-sharing$": "<rootDir>/src/__mocks__/expo-sharing.ts",
+      "^expo-document-picker$": "<rootDir>/src/__mocks__/expo-document-picker.ts",
+      "^expo-haptics$": "<rootDir>/src/__mocks__/expo-haptics.ts",
+      "^expo-clipboard$": "<rootDir>/src/__mocks__/expo-clipboard.ts"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|zustand)"
+      "node_modules/(?!((jest-)?react-native|@react-native(-community)?)|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|zustand|libsodium|uuid)"
     ]
   }
 }

@@ -1,60 +1,99 @@
-// Screen 11 — Lock screen (biometric prompt or password entry)
-import { useState } from 'react';
-import { View, Text, StyleSheet, TextInput, Pressable, ActivityIndicator } from 'react-native';
+// Screen 11 — Lock screen
+import { useState, useEffect } from 'react';
+import { View, Text, StyleSheet, TextInput, Pressable, ActivityIndicator, Alert } from 'react-native';
 import { useRouter } from 'expo-router';
+import * as Haptics from 'expo-haptics';
 import { colors, FAILED_UNLOCK_LOCKOUT_AFTER } from '@/src/constants';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useSettingsStore } from '@/src/stores/settingsStore';
+import { unlockWithPassword } from '@/src/auth/vaultService';
+import { unlockWithBiometrics } from '@/src/security/biometrics';
+
+// Exponential backoff: attempt N → wait 2^(N-5) * 30s
+function lockoutSeconds(attempts: number): number {
+  if (attempts < FAILED_UNLOCK_LOCKOUT_AFTER) return 0;
+  return Math.pow(2, attempts - FAILED_UNLOCK_LOCKOUT_AFTER) * 30;
+}
 
 export default function LockScreen() {
   const router = useRouter();
   const [password, setPassword] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [biometricLoading, setBiometricLoading] = useState(false);
+  const [countdown, setCountdown] = useState(0);
 
-  const setStatus = useAuthStore((s) => s.setStatus);
   const failedAttempts = useAuthStore((s) => s.failedAttempts);
-  const incrementFailedAttempts = useAuthStore((s) => s.incrementFailedAttempts);
-  const resetFailedAttempts = useAuthStore((s) => s.resetFailedAttempts);
+  const incrementFailed = useAuthStore((s) => s.incrementFailedAttempts);
+  const jailbroken = (useAuthStore.getState() as { jailbroken?: boolean }).jailbroken;
   const biometricsEnabled = useSettingsStore((s) => s.biometricsEnabled);
 
-  const isLockedOut = failedAttempts >= FAILED_UNLOCK_LOCKOUT_AFTER;
-  // TODO Phase 3: exponential backoff timer after lockout
+  const waitSeconds = lockoutSeconds(failedAttempts);
 
-  const unlockWithPassword = async () => {
-    if (!password || isLockedOut) return;
-    setIsLoading(true);
-    setError('');
+  // Countdown timer for lockout
+  useEffect(() => {
+    if (waitSeconds <= 0) { setCountdown(0); return; }
+    setCountdown(waitSeconds);
+    const interval = setInterval(() => {
+      setCountdown((c) => {
+        if (c <= 1) { clearInterval(interval); return 0; }
+        return c - 1;
+      });
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [waitSeconds]);
+
+  // Auto-trigger biometrics on mount
+  useEffect(() => {
+    if (biometricsEnabled && waitSeconds === 0) {
+      handleBiometrics();
+    }
+  }, []);
+
+  const handleUnlock = async () => {
+    if (!password.trim() || loading || countdown > 0) return;
+    setLoading(true);
     try {
-      // TODO Phase 1: crypto.deriveMasterKey → unwrapVK → db.init(vk)
-      setStatus('unlocked');
-      resetFailedAttempts();
+      await unlockWithPassword(password);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
       router.replace('/home');
     } catch {
-      incrementFailedAttempts();
-      setError('Wrong password. Try again.');
+      incrementFailed();
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      setPassword('');
     } finally {
-      setIsLoading(false);
+      setLoading(false);
     }
   };
 
-  const unlockWithBiometrics = async () => {
-    // TODO Phase 3: react-native-keychain biometric prompt → get VK → db.init(vk)
-    setStatus('unlocked');
-    router.replace('/home');
+  const handleBiometrics = async () => {
+    if (biometricLoading || countdown > 0) return;
+    setBiometricLoading(true);
+    try {
+      await unlockWithBiometrics();
+      router.replace('/home');
+    } catch {
+      // Fall through to password
+    } finally {
+      setBiometricLoading(false);
+    }
   };
 
   return (
     <View style={styles.container}>
-      <View style={styles.lockIcon}>
+      {jailbroken && (
+        <View style={styles.jailbreakWarning} accessibilityRole="alert">
+          <Text style={styles.jailbreakText}>⚠ Jailbreak/root detected. Proceed with caution.</Text>
+        </View>
+      )}
+
+      <View style={styles.lockIcon} accessibilityLabel="Vault locked">
         <Text style={styles.lockEmoji}>🔒</Text>
       </View>
-
       <Text style={styles.title}>Vault is locked</Text>
 
-      {isLockedOut ? (
-        <Text style={styles.lockoutText}>
-          Too many failed attempts. Wait before trying again.
+      {countdown > 0 ? (
+        <Text style={styles.lockoutText} accessibilityRole="alert">
+          Too many failed attempts. Try again in {countdown}s.
         </Text>
       ) : (
         <>
@@ -65,31 +104,41 @@ export default function LockScreen() {
             secureTextEntry
             value={password}
             onChangeText={setPassword}
-            onSubmitEditing={unlockWithPassword}
+            onSubmitEditing={handleUnlock}
             returnKeyType="go"
-            autoFocus
+            autoFocus={!biometricsEnabled}
+            accessibilityLabel="Master password"
           />
 
-          {error.length > 0 && <Text style={styles.error}>{error}</Text>}
-
-          {failedAttempts > 0 && !isLockedOut && (
-            <Text style={styles.attemptsWarning}>
-              {FAILED_UNLOCK_LOCKOUT_AFTER - failedAttempts} attempt
-              {FAILED_UNLOCK_LOCKOUT_AFTER - failedAttempts === 1 ? '' : 's'} left before lockout
+          {failedAttempts > 0 && failedAttempts < FAILED_UNLOCK_LOCKOUT_AFTER && (
+            <Text style={styles.attemptsWarning} accessibilityRole="alert">
+              {FAILED_UNLOCK_LOCKOUT_AFTER - failedAttempts} attempt{FAILED_UNLOCK_LOCKOUT_AFTER - failedAttempts === 1 ? '' : 's'} left
             </Text>
           )}
 
-          <Pressable style={styles.primaryButton} onPress={unlockWithPassword} disabled={isLoading}>
-            {isLoading ? (
-              <ActivityIndicator color={colors.background} />
-            ) : (
-              <Text style={styles.primaryButtonText}>Unlock</Text>
-            )}
+          <Pressable
+            style={[styles.primaryButton, (loading || !password.trim()) && { opacity: 0.6 }]}
+            onPress={handleUnlock}
+            disabled={loading || !password.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Unlock vault"
+          >
+            {loading
+              ? <ActivityIndicator color={colors.background} />
+              : <Text style={styles.primaryButtonText}>Unlock</Text>}
           </Pressable>
 
           {biometricsEnabled && (
-            <Pressable style={styles.biometricButton} onPress={unlockWithBiometrics}>
-              <Text style={styles.biometricText}>Use Face ID / Fingerprint</Text>
+            <Pressable
+              style={styles.biometricButton}
+              onPress={handleBiometrics}
+              disabled={biometricLoading}
+              accessibilityRole="button"
+              accessibilityLabel="Unlock with biometrics"
+            >
+              {biometricLoading
+                ? <ActivityIndicator color={colors.accent} size="small" />
+                : <Text style={styles.biometricText}>Use Face ID / Fingerprint</Text>}
             </Pressable>
           )}
         </>
@@ -100,48 +149,34 @@ export default function LockScreen() {
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
-    backgroundColor: colors.background,
-    paddingHorizontal: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 16,
+    flex: 1, backgroundColor: colors.background,
+    paddingHorizontal: 32, alignItems: 'center', justifyContent: 'center', gap: 16,
   },
+  jailbreakWarning: {
+    position: 'absolute', top: 60, left: 24, right: 24,
+    backgroundColor: colors.danger + '22',
+    borderRadius: 10, padding: 12, borderWidth: 1, borderColor: colors.danger,
+  },
+  jailbreakText: { color: colors.danger, fontSize: 13, textAlign: 'center' },
   lockIcon: {
-    width: 90,
-    height: 90,
-    backgroundColor: colors.surface,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
+    width: 90, height: 90, backgroundColor: colors.surface,
+    borderRadius: 24, alignItems: 'center', justifyContent: 'center',
+    marginBottom: 8, borderWidth: 1, borderColor: colors.border,
   },
   lockEmoji: { fontSize: 40 },
   title: { color: colors.text, fontSize: 26, fontWeight: '700', marginBottom: 8 },
   input: {
-    width: '100%',
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    color: colors.text,
-    fontSize: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
+    width: '100%', backgroundColor: colors.surface,
+    borderRadius: 12, paddingHorizontal: 16, paddingVertical: 16,
+    color: colors.text, fontSize: 16, borderWidth: 1, borderColor: colors.border,
   },
-  error: { color: colors.danger, fontSize: 14 },
   attemptsWarning: { color: colors.warning, fontSize: 13 },
+  lockoutText: { color: colors.danger, fontSize: 15, textAlign: 'center', fontVariant: ['tabular-nums'] },
   primaryButton: {
-    width: '100%',
-    backgroundColor: colors.accent,
-    borderRadius: 14,
-    paddingVertical: 18,
-    alignItems: 'center',
+    width: '100%', backgroundColor: colors.accent,
+    borderRadius: 14, paddingVertical: 18, alignItems: 'center',
   },
   primaryButtonText: { color: colors.background, fontSize: 17, fontWeight: '700' },
   biometricButton: { paddingVertical: 12 },
   biometricText: { color: colors.textMuted, fontSize: 15 },
-  lockoutText: { color: colors.danger, fontSize: 15, textAlign: 'center' },
 });
