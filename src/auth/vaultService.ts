@@ -204,3 +204,30 @@ export async function getRecoverySaltB64(): Promise<string | null> {
   const s = await readSetup();
   return s?.recoverySalt ?? null;
 }
+
+export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+  await initCrypto();
+
+  const setup = await readSetup();
+  if (!setup) throw new Error('Vault not initialized');
+
+  const oldSalt = base64ToUint8(setup.kdfSalt);
+  const oldMasterKey = await deriveMasterKey(currentPassword, oldSalt);
+
+  let vaultKey: Uint8Array;
+  try {
+    vaultKey = unwrapVaultKey(setup.wrappedPw, oldMasterKey);
+  } catch {
+    throw new Error('Current password is incorrect');
+  }
+
+  const newSalt = generateKDFSalt();
+  const newMasterKey = await deriveMasterKey(newPassword, newSalt);
+  const newWrapped = wrapVaultKey(vaultKey, newMasterKey);
+
+  await writeSetup({
+    ...setup,
+    kdfSalt: uint8ToBase64(newSalt),
+    wrappedPw: newWrapped,
+  });
+}

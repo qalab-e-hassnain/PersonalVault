@@ -11,6 +11,7 @@ import { encryptData, decryptData, WrappedKey } from '@/src/crypto';
 import { useAuthStore } from '@/src/stores/authStore';
 import { useSettingsStore } from '@/src/stores/settingsStore';
 import { getAllItems } from '@/src/db';
+import { BACKUP_KEEP_VERSIONS } from '@/src/constants';
 import type { VaultItem } from '@/src/types';
 
 const BACKUP_FORMAT_VERSION = 2;
@@ -86,9 +87,31 @@ export async function exportBackupToFile(): Promise<string> {
 export async function shareBackup(): Promise<void> {
   const path = await exportBackupToFile();
   await Sharing.shareAsync(path, { mimeType: 'application/octet-stream', dialogTitle: 'Save vault backup' });
+  // Clean up local temp file after sharing
+  FileSystem.deleteAsync(path, { idempotent: true }).catch(() => {});
 }
 
 // ─── Cloud export ─────────────────────────────────────────────────────────────
+
+async function pruneCloudBackups(): Promise<void> {
+  try {
+    const { CloudStorage } = await import('react-native-cloud-storage');
+    const cs = CloudStorage as unknown as {
+      listFiles: (p: string) => Promise<string[]>;
+      deleteFile: (p: string) => Promise<void>;
+    };
+    const files = await cs.listFiles('/');
+    const backups = files
+      .filter((f: string) => f.startsWith('vault_backup_') && f.endsWith('.enc'))
+      .sort();
+    const excess = backups.slice(0, Math.max(0, backups.length - BACKUP_KEEP_VERSIONS));
+    for (const f of excess) {
+      await cs.deleteFile(`/${f}`).catch(() => {});
+    }
+  } catch {
+    // Pruning is best-effort
+  }
+}
 
 export async function exportToCloud(): Promise<void> {
   const blob = await buildBackupBlob();
@@ -102,6 +125,10 @@ export async function exportToCloud(): Promise<void> {
   } catch {
     throw new Error('Cloud storage not available. Use "Export file" instead.');
   }
+
+  // Remove local temp file and prune old cloud versions
+  FileSystem.deleteAsync(localPath, { idempotent: true }).catch(() => {});
+  await pruneCloudBackups();
 
   useSettingsStore.getState().setLastBackupAt(Date.now());
 }

@@ -141,6 +141,14 @@ export default function LockScreen() {
                 : <Text style={styles.biometricText}>Use Face ID / Fingerprint</Text>}
             </Pressable>
           )}
+
+          <Pressable
+            onPress={() => router.push('/restore')}
+            accessibilityRole="button"
+            accessibilityLabel="Forgot password, restore from recovery phrase or backup"
+          >
+            <Text style={styles.forgotText}>Forgot password?</Text>
+          </Pressable>
         </>
       )}
     </View>
@@ -179,4 +187,5 @@ const styles = StyleSheet.create({
   primaryButtonText: { color: colors.background, fontSize: 17, fontWeight: '700' },
   biometricButton: { paddingVertical: 12 },
   biometricText: { color: colors.textMuted, fontSize: 15 },
+  forgotText: { color: colors.textFaint, fontSize: 14, marginTop: 4 },
 });

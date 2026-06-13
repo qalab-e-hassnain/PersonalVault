@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AUTO_LOCK_MINUTES_DEFAULT } from '@/src/constants';
 
 interface SettingsState {
@@ -12,13 +14,21 @@ interface SettingsState {
   setLastBackupAt: (ts: number) => void;
 }
 
-export const useSettingsStore = create<SettingsState>((set) => ({
-  autoLockMinutes: AUTO_LOCK_MINUTES_DEFAULT,
-  biometricsEnabled: false,
-  autoBackupEnabled: false,
-  lastBackupAt: null,
-  setAutoLockMinutes: (autoLockMinutes) => set({ autoLockMinutes }),
-  setBiometricsEnabled: (biometricsEnabled) => set({ biometricsEnabled }),
-  setAutoBackupEnabled: (autoBackupEnabled) => set({ autoBackupEnabled }),
-  setLastBackupAt: (lastBackupAt) => set({ lastBackupAt }),
-}));
+export const useSettingsStore = create<SettingsState>()(
+  persist(
+    (set) => ({
+      autoLockMinutes: AUTO_LOCK_MINUTES_DEFAULT,
+      biometricsEnabled: false,
+      autoBackupEnabled: false,
+      lastBackupAt: null,
+      setAutoLockMinutes: (autoLockMinutes) => set({ autoLockMinutes }),
+      setBiometricsEnabled: (biometricsEnabled) => set({ biometricsEnabled }),
+      setAutoBackupEnabled: (autoBackupEnabled) => set({ autoBackupEnabled }),
+      setLastBackupAt: (lastBackupAt) => set({ lastBackupAt }),
+    }),
+    {
+      name: 'vault-settings',
+      storage: createJSONStorage(() => AsyncStorage),
+    },
+  ),
+);

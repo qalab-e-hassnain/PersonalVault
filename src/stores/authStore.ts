@@ -8,6 +8,7 @@ interface AuthState {
   jailbroken: boolean;
   setStatus: (status: VaultStatus) => void;
   setVaultKey: (key: Uint8Array | null) => void;
+  setJailbroken: (value: boolean) => void;
   lock: () => void;
   incrementFailedAttempts: () => void;
   resetFailedAttempts: () => void;
@@ -20,6 +21,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   jailbroken: false,
   setStatus: (status) => set({ status }),
   setVaultKey: (vaultKey) => set({ vaultKey }),
+  setJailbroken: (jailbroken) => set({ jailbroken }),
   lock: () => set({ status: 'locked', vaultKey: null }),
   incrementFailedAttempts: () =>
     set((s) => ({ failedAttempts: s.failedAttempts + 1 })),

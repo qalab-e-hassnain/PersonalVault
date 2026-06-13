@@ -85,7 +85,7 @@ export async function scheduleExpiryNotifications(items: VaultItem[]): Promise<v
         body: `${item.title} expires ${item.daysUntil <= 0 ? 'today' : `in ${item.daysUntil} days`}`,
         data: { itemId: item.itemId },
       },
-      trigger: { date: trigger, type: Notifications.SchedulableTriggerInputTypes?.DATE ?? 'date' },
+      trigger: { date: trigger, type: Notifications.SchedulableTriggerInputTypes.DATE },
     });
   }
 }

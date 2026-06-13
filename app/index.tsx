@@ -16,8 +16,7 @@ export default function Index() {
       // Check device security (warn only — never block)
       const compromised = await isDeviceCompromised();
       if (compromised) {
-        // Stored in auth store; lock screen will show the warning
-        useAuthStore.setState({ jailbroken: true } as Parameters<typeof useAuthStore.setState>[0]);
+        useAuthStore.getState().setJailbroken(true);
       }
 
       // Determine initial vault status

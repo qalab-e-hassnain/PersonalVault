@@ -1,5 +1,5 @@
 // Screen 6 — Item detail: masked fields, tap-to-reveal (biometric), copy with 30s clear, delete, favorite
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import {
   View, Text, StyleSheet, ScrollView, Pressable, Alert, ActivityIndicator,
 } from 'react-native';
@@ -12,7 +12,96 @@ import { copyWithAutoClear } from '@/src/security/clipboard';
 import { registerActivity } from '@/src/security/autoLock';
 import { upsertItem, softDeleteItem } from '@/src/db';
 import { CATEGORY_ICONS, CATEGORY_LABELS } from '@/src/templates';
+import { generateTOTP, totpSecondsRemaining } from '@/src/utils/totp';
 import type { VaultItem } from '@/src/types';
+
+function TotpDisplay({ secret }: { secret: string }) {
+  const [code, setCode] = useState('------');
+  const [secondsLeft, setSecondsLeft] = useState(totpSecondsRemaining());
+  const [copiedTotp, setCopiedTotp] = useState(false);
+
+  useEffect(() => {
+    let mounted = true;
+
+    async function refresh() {
+      try {
+        const c = await generateTOTP(secret);
+        if (mounted) setCode(c);
+      } catch {
+        if (mounted) setCode('ERROR');
+      }
+    }
+
+    refresh();
+    const interval = setInterval(() => {
+      if (!mounted) return;
+      const remaining = totpSecondsRemaining();
+      setSecondsLeft(remaining);
+      if (remaining === 30) refresh();
+    }, 1000);
+
+    return () => {
+      mounted = false;
+      clearInterval(interval);
+    };
+  }, [secret]);
+
+  const handleCopyTotp = () => {
+    copyWithAutoClear(code);
+    setCopiedTotp(true);
+    Haptics.selectionAsync().catch(() => {});
+    setTimeout(() => setCopiedTotp(false), 2000);
+    registerActivity();
+  };
+
+  return (
+    <View style={totpStyles.container}>
+      <Text style={totpStyles.label}>TOTP CODE</Text>
+      <View style={totpStyles.row}>
+        <Text style={totpStyles.code}>{code.slice(0, 3)} {code.slice(3)}</Text>
+        <Pressable
+          style={[totpStyles.copyButton, copiedTotp && totpStyles.copyButtonDone]}
+          onPress={handleCopyTotp}
+          accessibilityRole="button"
+          accessibilityLabel="Copy TOTP code"
+        >
+          <Text style={[totpStyles.copyText, copiedTotp && totpStyles.copyTextDone]}>
+            {copiedTotp ? '✓' : 'Copy'}
+          </Text>
+        </Pressable>
+      </View>
+      <View style={totpStyles.progressBar}>
+        <View style={[totpStyles.progressFill, { width: `${(secondsLeft / 30) * 100}%` as `${number}%` }]} />
+      </View>
+      <Text style={totpStyles.timer}>{secondsLeft}s</Text>
+    </View>
+  );
+}
+
+const totpStyles = StyleSheet.create({
+  container: {
+    backgroundColor: colors.surfaceRaised, borderRadius: 12, padding: 16,
+    borderWidth: 1, borderColor: colors.accent + '44', marginTop: 4,
+  },
+  label: {
+    color: colors.accent, fontSize: 10, textTransform: 'uppercase',
+    letterSpacing: 1, marginBottom: 8,
+  },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  code: { color: colors.text, fontSize: 28, fontWeight: '700', letterSpacing: 4, fontVariant: ['tabular-nums'] },
+  copyButton: {
+    backgroundColor: colors.surface, borderRadius: 8,
+    paddingHorizontal: 12, paddingVertical: 6, minWidth: 54, alignItems: 'center',
+  },
+  copyButtonDone: { backgroundColor: colors.success + '33' },
+  copyText: { color: colors.accent, fontSize: 13, fontWeight: '600' },
+  copyTextDone: { color: colors.success },
+  progressBar: {
+    height: 3, backgroundColor: colors.border, borderRadius: 2, marginTop: 12, overflow: 'hidden',
+  },
+  progressFill: { height: '100%', backgroundColor: colors.accent, borderRadius: 2 },
+  timer: { color: colors.textFaint, fontSize: 11, marginTop: 4, textAlign: 'right' },
+});
 
 export default function ItemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -108,6 +197,8 @@ export default function ItemDetailScreen() {
     );
   }
 
+  const activeFields = item.fields.filter((f) => f.value.length > 0);
+
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       {/* Header */}
@@ -147,11 +238,12 @@ export default function ItemDetailScreen() {
 
       {/* Fields */}
       <View style={styles.fields}>
-        {item.fields.filter((f) => f.value.length > 0).map((field, i) => {
+        {activeFields.map((field, i) => {
           const isRevealed = revealedFields.has(i);
           const isLoading = revealLoading === i;
           const displayValue = field.masked && !isRevealed ? '••••••••' : field.value;
           const isCopied = copiedField === i;
+          const isSeed = field.type === 'seed';
 
           return (
             <View key={i} style={styles.fieldCard}>
@@ -193,11 +285,12 @@ export default function ItemDetailScreen() {
                   </Text>
                 </Pressable>
               </View>
+              {isSeed && isRevealed && <TotpDisplay secret={field.value} />}
             </View>
           );
         })}
 
-        {item.fields.filter((f) => f.value.length > 0).length === 0 && (
+        {activeFields.length === 0 && (
           <View style={styles.emptyFields}>
             <Text style={styles.emptyFieldsText}>No fields added yet. Tap Edit to add information.</Text>
           </View>

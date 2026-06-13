@@ -1,6 +1,7 @@
 // Screen 9 — Settings
 import { View, Text, StyleSheet, ScrollView, Pressable, Switch, Alert, Linking } from 'react-native';
 import { useRouter } from 'expo-router';
+import Constants from 'expo-constants';
 import { colors, AUTO_LOCK_OPTIONS } from '@/src/constants';
 import { useSettingsStore } from '@/src/stores/settingsStore';
 import { useAuthStore } from '@/src/stores/authStore';
@@ -10,6 +11,7 @@ import { emptyTrash, getDeletedItems } from '@/src/db';
 import { registerActivity } from '@/src/security/autoLock';
 
 const FEEDBACK_EMAIL = 'support@quickgentech.com';
+const APP_VERSION = Constants.expoConfig?.version ?? '1.0.0';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -107,6 +109,16 @@ export default function SettingsScreen() {
         <View style={styles.separator} />
         <Pressable
           style={styles.row}
+          onPress={() => { registerActivity(); router.push('/settings/change-password'); }}
+          accessibilityRole="button"
+          accessibilityLabel="Change master password"
+        >
+          <Text style={styles.rowLabel}>Change master password</Text>
+          <Text style={styles.rowChevron}>›</Text>
+        </Pressable>
+        <View style={styles.separator} />
+        <Pressable
+          style={styles.row}
           onPress={() => { registerActivity(); router.push('/settings/password-health'); }}
           accessibilityRole="button"
           accessibilityLabel="Password health"
@@ -161,11 +173,21 @@ export default function SettingsScreen() {
       <View style={styles.section}>
         <Pressable
           style={styles.row}
+          onPress={() => { registerActivity(); router.push('/settings/trash'); }}
+          accessibilityRole="button"
+          accessibilityLabel="Browse trash"
+        >
+          <Text style={styles.rowLabel}>Trash</Text>
+          <Text style={styles.rowChevron}>›</Text>
+        </Pressable>
+        <View style={styles.separator} />
+        <Pressable
+          style={styles.row}
           onPress={handleEmptyTrash}
           accessibilityRole="button"
           accessibilityLabel="Empty trash"
         >
-          <Text style={styles.rowLabel}>Empty trash</Text>
+          <Text style={[styles.rowLabel, { color: colors.danger }]}>Empty trash</Text>
           <Text style={styles.rowChevron}>›</Text>
         </Pressable>
       </View>
@@ -175,13 +197,13 @@ export default function SettingsScreen() {
       <View style={styles.section}>
         <View style={styles.row} accessibilityRole="text">
           <Text style={styles.rowLabel}>Version</Text>
-          <Text style={styles.rowValue}>1.0.0</Text>
+          <Text style={styles.rowValue}>{APP_VERSION}</Text>
         </View>
         <View style={styles.separator} />
         <Pressable
           style={styles.row}
           onPress={() => {
-            const url = `mailto:${FEEDBACK_EMAIL}?subject=Vault%20feedback&body=App%20version%3A%201.0.0%0A%0A`;
+            const url = `mailto:${FEEDBACK_EMAIL}?subject=Vault%20feedback&body=App%20version%3A%20${APP_VERSION}%0A%0A`;
             Linking.openURL(url).catch(() => Alert.alert('Could not open mail app'));
             registerActivity();
           }}

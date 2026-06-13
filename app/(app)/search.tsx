@@ -17,12 +17,16 @@ export default function SearchScreen() {
 
   const results = query.trim().length < 1
     ? []
-    : items.filter(
-        (i) =>
-          !i.deletedAt &&
-          (i.title.toLowerCase().includes(query.toLowerCase()) ||
-           i.fields.some((f) => f.label.toLowerCase().includes(query.toLowerCase())))
-      );
+    : items.filter((i) => {
+        if (i.deletedAt) return false;
+        const q = query.toLowerCase();
+        return (
+          i.title.toLowerCase().includes(q) ||
+          i.fields.some(
+            (f) => f.label.toLowerCase().includes(q) || f.value.toLowerCase().includes(q),
+          )
+        );
+      });
 
   const onPressItem = useCallback((item: VaultItem) => {
     registerActivity();
@@ -75,7 +79,7 @@ export default function SearchScreen() {
       {query.trim().length > 0 && results.length === 0 ? (
         <View style={styles.empty} accessibilityRole="text">
           <Text style={styles.emptyText}>No results for "{query}"</Text>
-          <Text style={styles.emptySub}>Search checks titles and field labels only — not encrypted values.</Text>
+          <Text style={styles.emptySub}>Search checks titles, labels, and field values.</Text>
         </View>
       ) : query.trim().length === 0 ? (
         <View style={styles.empty} accessibilityRole="text">

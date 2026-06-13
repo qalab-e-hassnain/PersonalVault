@@ -57,16 +57,11 @@ export function generatePassword(opts: PasswordOptions = DEFAULT_OPTIONS): strin
   return all.join('');
 }
 
-// Passphrase generator (word-based)
-const PASSPHRASE_WORDS = [
-  'apple','bridge','canyon','dragon','eagle','forest','glacier','harbor','island','jungle',
-  'knight','lemon','marble','noble','ocean','palace','quest','river','summit','tower',
-  'ultra','valley','winter','xenon','yellow','zenith','amber','beacon','cedar','delta',
-  'ember','falcon','grove','haven','ivory','jasper','kindle','lotus','maple','nectar',
-];
+// Passphrase generator — BIP39 2048-word list for proper entropy (~44 bits for 4 words)
+import { BIP39_WORDLIST } from '@/src/crypto/bip39';
 
 export function generatePassphrase(wordCount = 4, separator = '-'): string {
   const buf = new Uint32Array(wordCount);
   crypto.getRandomValues(buf);
-  return Array.from(buf).map((v) => PASSPHRASE_WORDS[v % PASSPHRASE_WORDS.length]!).join(separator);
+  return Array.from(buf).map((v) => BIP39_WORDLIST[v % BIP39_WORDLIST.length]!).join(separator);
 }
